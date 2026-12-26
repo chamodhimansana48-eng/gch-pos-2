@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>POS System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @media print {
+            body * { visibility: hidden; }
+            #receipt-print-modal, #receipt-print-modal * { visibility: visible; }
+            #receipt-print-modal { position: absolute; left: 0; top: 0; width: 100%; margin: 0; padding: 10px; }
+            .no-print { display: none !important; }
+        }
+        :root { --primary-color: #31096c; }
+        .bg-primary { background-color: var(--primary-color); }
+        .text-primary { color: var(--primary-color); }
+        .border-primary { border-color: var(--primary-color); }
+        .hover\:bg-primary-dark:hover { filter: brightness(0.85); }
+    </style>
+</head>
+<body class="bg-gray-100 font-sans text-gray-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Toast Notifications -->
+    <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col space-y-2"></div>
+
+    <!-- Main App Container -->
+    <div id="app-container" class="flex h-screen overflow-hidden">
+        
+        <!-- Sidebar Navigation -->
+        <aside class="w-64 bg-white border-r border-gray-200 flex flex-col justify-between hidden md:flex">
+            <div>
+                <div class="p-5 border-b border-gray-100 flex items-center space-x-3">
+                    <div id="sidebar-logo-wrapper" class="w-12 h-12 rounded bg-purple-900 text-white flex items-center justify-center font-bold text-lg overflow-hidden border border-gray-200">
+                        <i id="sidebar-logo-icon" class="fa-solid fa-store"></i>
+                        <img id="sidebar-logo-img" src="" alt="Logo" class="w-full h-full object-cover hidden">
+                    </div>
+                    <div>
+                        <h1 id="sidebar-business-name" class="font-bold text-gray-900 truncate w-32">Mobile Shop</h1>
+                        <p id="sidebar-business-cat" class="text-xs text-gray-500 truncate w-32">Store</p>
+                    </div>
+                </div>
+                <nav class="p-4 space-y-1">
+                    <button onclick="switchTab('dashboard')" class="nav-btn w-full flex items-center space-x-3 px-4 py-2.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-purple-50 hover:text-primary transition bg-purple-50 text-primary" data-tab="dashboard">
+                        <i class="fa-solid fa-chart-pie w-5"></i><span>Dashboard</span>
+                    </button>
+                    <button onclick="switchTab('pos')" class="nav-btn w-full flex items-center space-x-3 px-4 py-2.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-purple-50 hover:text-primary transition" data-tab="pos">
+                        <i class="fa-solid fa-cash-register w-5"></i><span>POS / Checkout</span>
+                    </button>
+                    <button onclick="switchTab('products')" class="nav-btn w-full flex items-center space-x-3 px-4 py-2.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-purple-50 hover:text-primary transition" data-tab="products">
+                        <i class="fa-solid fa-box-open w-5"></i><span>Products</span>
+                    </button>
+                    <button onclick="switchTab('categories')" class="nav-btn w-full flex items-center space-x-3 px-4 py-2.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-purple-50 hover:text-primary transition" data-tab="categories">
+                        <i class="fa-solid fa-tags w-5"></i><span>Categories</span>
+                    </button>
+                    <button onclick="switchTab('customers')" class="nav-btn w-full flex items-center space-x-3 px-4 py-2.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-purple-50 hover:text-primary transition" data-tab="customers">
+                        <i class="fa-solid fa-users w-5"></i><span>Customers</span>
+                    </button>
+                    <button onclick="switchTab('sales')" class="nav-btn w-full flex items-center space-x-3 px-4 py-2.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-purple-50 hover:text-primary transition" data-tab="sales">
+                        <i class="fa-solid fa-receipt w-5"></i><span>Sales History</span>
+                    </button>
+                    <button onclick="switchTab('expenses')" class="nav-btn w-full flex items-center space-x-3 px-4 py-2.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-purple-50 hover:text-primary transition" data-tab="expenses">
+                        <i class="fa-solid fa-wallet w-5"></i><span>Expenses</span>
+                    </button>
+                    <button onclick="switchTab('settings')" class="nav-btn w-full flex items-center space-x-3 px-4 py-2.5 rounded-lg text-sm font-medium text-gray-600 hover:bg-purple-50 hover:text-primary transition" data-tab="settings">
+                        <i class="fa-solid fa-gear w-5"></i><span>Settings</span>
+                    </button>
+                </nav>
+            </div>
+            <div class="p-4 border-t border-gray-100 flex items-center justify-between text-xs text-gray-500">
+                <span class="flex items-center space-x-1.5"><span class="w-2 h-2 rounded-full bg-green-500 inline-block"></span><span>Offline Mode Ready</span></span>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 flex flex-col min-w-0 overflow-hidden">
+            <header class="bg-white border-b border-gray-200 h-16 flex items-center justify-between px-4 md:hidden">
+                <span id="mobile-header-title" class="font-bold text-lg text-gray-900">POS</span>
+                <button onclick="toggleMobileMenu()" class="p-2 text-gray-600"><i class="fa-solid fa-bars text-xl"></i></button>
+            </header>
+
+            <!-- Mobile Drawer Menu -->
+            <div id="mobile-drawer" class="fixed inset-0 z-50 bg-black bg-opacity-50 hidden md:hidden flex">
+                <div class="w-64 bg-white h-full flex flex-col justify-between shadow-xl">
+                    <div class="p-5 border-b border-gray-100 flex items-center justify-between">
+                        <h2 class="font-bold text-lg">Menu</h2>
+                        <button onclick="toggleMobileMenu()" class="p-2 text-gray-500"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                    <nav class="p-4 space-y-1 overflow-y-auto">
+                        <button onclick="switchTab('dashboard'); toggleMobileMenu();" class="w-full flex items-center space-x-3 px-4 py-2.5 rounded-lg text-sm font-medium text-gray-600"><i class="fa-solid fa-chart-pie w-5"></i><span>Dashboard</span></button>
+                        <button onclick="switchTab('pos'); toggleMobileMenu();" class="w-full flex items-center space-x-3 px-4 py-2.5 rounded-lg text-sm font-medium text-gray-600"><i class="fa-solid fa-cash-register w-5"></i><span>POS / Checkout</span></button>
+                        <button onclick="switchTab('products'); toggleMobileMenu();" class="w-full flex items-center space-x-3 px-4 py-2.5 rounded-lg text-sm font-medium text-gray-600"><i class="fa-solid fa-box-open w-5"></i><span>Products</span></button>
+                        <button onclick="switchTab('categories'); toggleMobileMenu();" class="w-full flex items-center space-x-3 px-4 py-2.5 rounded-lg text-sm font-medium text-gray-600"><i class="fa-solid fa-tags w-5"></i><span>Categories</span></button>
+                        <button onclick="switchTab('customers'); toggleMobileMenu();" class="w-full flex items-center space-x-3 px-4 py-2.5 rounded-lg text-sm font-medium text-gray-600"><i class="fa-solid fa-users w-5"></i><span>Customers</span></button>
+                        <button onclick="switchTab('sales'); toggleMobileMenu();" class="w-full flex items-center space-x-3 px-4 py-2.5 rounded-lg text-sm font-medium text-gray-600"><i class="fa-solid fa-receipt w-5"></i><span>Sales History</span></button>
+                        <button onclick="switchTab('expenses'); toggleMobileMenu();" class="w-full flex items-center space-x-3 px-4 py-2.5 rounded-lg text-sm font-medium text-gray-600"><i class="fa-solid fa-wallet w-5"></i><span>Expenses</span></button>
+                        <button onclick="switchTab('settings'); toggleMobileMenu();" class="w-full flex items-center space-x-3 px-4 py-2.5 rounded-lg text-sm font-medium text-gray-600"><i class="fa-solid fa-gear w-5"></i><span>Settings</span></button>
+                    </nav>
+                </div>
+            </div>
+
+            <!-- Views Container -->
+            <div class="flex-1 overflow-y-auto p-4 md:p-8">
+                
+                <!-- 1. Dashboard -->
+                <div id="tab-dashboard" class="tab-content space-y-6">
+                    <h2 class="text-2xl font-bold text-gray-900">Dashboard</h2>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div class="bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
+                            <span class="text-sm font-medium text-gray-500">Today's Sales</span>
+                            <h3 id="dash-today-sales" class="text-2xl font-bold text-gray-900 mt-2">Rs 0.00</h3>
+                        </div>
+                        <div class="bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
+                            <span class="text-sm font-medium text-gray-500">Today's Profit</span>
+                            <div class="mt-2 flex items-center space-x-2">
+                                <h3 id="dash-today-profit" class="text-2xl font-bold text-gray-900">*****</h3>
+                                <button onclick="revealProfit()" id="btn-reveal-profit" class="text-xs bg-purple-100 text-primary px-2.5 py-1 rounded font-semibold hover:bg-purple-200 transition"><i class="fa-solid fa-lock mr-1"></i>Show</button>
+                            </div>
+                        </div>
+                        <div class="bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
+                            <span class="text-sm font-medium text-gray-500">Today's Expenses</span>
+                            <h3 id="dash-today-expenses" class="text-2xl font-bold text-gray-900 mt-2">Rs 0.00</h3>
+                        </div>
+                        <div class="bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
+                            <span class="text-sm font-medium text-gray-500">Products / Low Stock</span>
+                            <h3 class="text-2xl font-bold text-gray-900 mt-2"><span id="dash-total-products">0</span> / <span id="dash-low-stock" class="text-red-600">0</span></h3>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. POS / Checkout -->
+                <div id="tab-pos" class="tab-content hidden h-[calc(100vh-7rem)] flex flex-col lg:flex-row gap-6">
+                    <div class="flex-1 flex flex-col bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+                        <div class="p-4 border-b border-gray-100 flex gap-3">
+                            <input type="text" id="pos-search" oninput="renderPOSProducts()" placeholder="Search products..." class="flex-1 px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-primary">
+                            <select id="pos-cat-filter" onchange="renderPOSProducts()" class="w-40 px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-primary"><option value="">All Categories</option></select>
+                        </div>
+                        <div id="pos-product-grid" class="flex-1 overflow-y-auto p-4 grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4 content-start"></div>
+                    </div>
+                    <div class="w-full lg:w-96 bg-white rounded-xl border border-gray-200 shadow-sm flex flex-col">
+                        <div class="p-4 border-b border-gray-100 flex justify-between items-center"><h3 class="font-bold text-gray-900">Current Order</h3><button onclick="clearCart()" class="text-xs text-red-600 font-medium">Clear</button></div>
+                        
+                        <!-- Customer Selection & Quick Add -->
+                        <div class="p-3 border-b border-gray-100 bg-gray-50 space-y-2">
+                            <select id="pos-customer-select" class="w-full px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-primary">
+                                <option value="">Walk-in Customer</option>
+                            </select>
+                            <div class="flex gap-2">
+                                <input type="text" id="quick-cust-phone" placeholder="Customer Phone (Optional)" class="w-full px-2.5 py-1 bg-white border border-gray-200 rounded text-xs focus:outline-none focus:border-primary">
+                            </div>
+                        </div>
+
+                        <div id="cart-items-container" class="flex-1 overflow-y-auto divide-y divide-gray-100 p-3 text-sm"></div>
+                        <div class="p-4 border-t border-gray-100 bg-gray-50 space-y-3">
+                            <div class="space-y-1 text-sm">
+                                <div class="flex justify-between text-gray-600"><span>Subtotal</span><span id="cart-subtotal">Rs 0.00</span></div>
+                                <div class="flex justify-between text-gray-600 items-center"><span>Discount</span><input type="number" id="cart-discount" value="0" min="0" oninput="renderCart()" class="w-20 px-2 py-1 bg-white border rounded text-right text-sm focus:outline-none focus:border-primary"></div>
+                                <div class="flex justify-between font-bold text-base pt-2 border-t text-gray-900"><span>Total</span><span id="cart-total" class="text-primary">Rs 0.00</span></div>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button onclick="setPaymentMethod('Cash')" id="pm-Cash" class="pm-btn py-2 rounded border text-xs font-semibold border-purple-900 bg-purple-50 text-primary">Cash</button>
+                                <button onclick="setPaymentMethod('Card')" id="pm-Card" class="pm-btn py-2 rounded border text-xs font-semibold border-gray-200 bg-white text-gray-600">Card</button>
+                            </div>
+                            <button onclick="processCheckout()" class="w-full py-3 bg-primary text-white font-bold rounded-xl shadow hover:bg-primary-dark transition">Complete Checkout</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. Products -->
+                <div id="tab-products" class="tab-content hidden space-y-6">
+                    <div class="flex justify-between items-center"><h2 class="text-2xl font-bold text-gray-900">Products</h2><button onclick="openProductModal()" class="px-4 py-2 bg-primary text-white rounded-lg text-sm font-medium shadow">Add Product</button></div>
+                    <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-4 overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-sm">
+                            <thead><tr class="border-b text-xs text-gray-400 uppercase"><th class="py-3 px-4">Image</th><th class="py-3 px-4">Name</th><th class="py-3 px-4">Category</th><th class="py-3 px-4">Price</th><th class="py-3 px-4">Stock</th><th class="py-3 px-4 text-right">Actions</th></tr></thead>
+                            <tbody id="products-table-body" class="divide-y"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 4. Categories -->
+                <div id="tab-categories" class="tab-content hidden space-y-6">
+                    <div class="flex justify-between items-center"><h2 class="text-2xl font-bold text-gray-900">Categories</h2><button onclick="openCategoryModal()" class="px-4 py-2 bg-primary text-white rounded-lg text-sm font-medium shadow">Add Category</button></div>
+                    <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-4 overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-sm">
+                            <thead><tr class="border-b text-xs text-gray-400 uppercase"><th class="py-3 px-4">Name</th><th class="py-3 px-4">Description</th><th class="py-3 px-4 text-right">Actions</th></tr></thead>
+                            <tbody id="categories-table-body" class="divide-y"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 5. Customers -->
+                <div id="tab-customers" class="tab-content hidden space-y-6">
+                    <div class="flex justify-between items-center"><h2 class="text-2xl font-bold text-gray-900">Customers</h2><button onclick="openCustomerModal()" class="px-4 py-2 bg-primary text-white rounded-lg text-sm font-medium shadow">Add Customer</button></div>
+                    <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-4 overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-sm">
+                            <thead><tr class="border-b text-xs text-gray-400 uppercase"><th class="py-3 px-4">Name</th><th class="py-3 px-4">Phone</th><th class="py-3 px-4">Email</th><th class="py-3 px-4 text-right">Actions</th></tr></thead>
+                            <tbody id="customers-table-body" class="divide-y"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 6. Sales History -->
+                <div id="tab-sales" class="tab-content hidden space-y-6">
+                    <h2 class="text-2xl font-bold text-gray-900">Sales History</h2>
+                    <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-4 overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-sm">
+                            <thead><tr class="border-b text-xs text-gray-400 uppercase"><th class="py-3 px-4">Invoice ID</th><th class="py-3 px-4">Customer</th><th class="py-3 px-4">Phone</th><th class="py-3 px-4">Total</th><th class="py-3 px-4">Date</th><th class="py-3 px-4 text-right">Receipt</th></tr></thead>
+                            <tbody id="sales-table-body" class="divide-y"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 7. Expenses -->
+                <div id="tab-expenses" class="tab-content hidden space-y-6">
+                    <div class="flex justify-between items-center"><h2 class="text-2xl font-bold text-gray-900">Expenses</h2><button onclick="openExpenseModal()" class="px-4 py-2 bg-primary text-white rounded-lg text-sm font-medium shadow">Add Expense</button></div>
+                    <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-4 overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-sm">
+                            <thead><tr class="border-b text-xs text-gray-400 uppercase"><th class="py-3 px-4">Date</th><th class="py-3 px-4">Category</th><th class="py-3 px-4">Amount</th><th class="py-3 px-4 text-right">Actions</th></tr></thead>
+                            <tbody id="expenses-table-body" class="divide-y"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 8. Settings -->
+                <div id="tab-settings" class="tab-content hidden space-y-6">
+                    <h2 class="text-2xl font-bold text-gray-900">Business Settings</h2>
+                    <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-6 max-w-xl space-y-6">
+                        <form onsubmit="saveSettings(event)" class="space-y-4 text-sm">
+                            <div>
+                                <label class="block font-semibold mb-1">Business Name</label>
+                                <input type="text" id="set-businessName" required class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-primary">
+                            </div>
+                            <div>
+                                <label class="block font-semibold mb-1">Business Category</label>
+                                <input type="text" id="set-businessCategory" required class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-primary">
+                            </div>
+                            <div>
+                                <label class="block font-semibold mb-1">Phone Number (Shows on Bill)</label>
+                                <input type="text" id="set-phone" placeholder="07x xxx xxxx" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-primary">
+                            </div>
+                            <div>
+                                <label class="block font-semibold mb-1">Email Address (Shows on Bill)</label>
+                                <input type="email" id="set-email" placeholder="example@shop.com" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-primary">
+                            </div>
+                            <div>
+                                <label class="block font-semibold mb-1">Currency Symbol (e.g., Rs, $, LKR)</label>
+                                <input type="text" id="set-currencySymbol" required class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-primary">
+                            </div>
+                            <div>
+                                <label class="block font-semibold mb-1">Upload Business Logo</label>
+                                <input type="file" id="set-logoFile" accept="image/*" class="w-full text-xs text-gray-500 border rounded-lg p-2">
+                                <p class="text-[10px] text-gray-400 mt-1">Upload a logo photo from your device.</p>
+                            </div>
+                            <div>
+                                <label class="block font-semibold mb-1">Receipt Footer Note / Description</label>
+                                <textarea id="set-receiptFooter" placeholder="Thank you for shopping with us! Goods sold cannot be returned." class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-primary" rows="2"></textarea>
+                            </div>
+                            <div>
+                                <label class="block font-semibold mb-1">Primary Color (Hex e.g. #31096c)</label>
+                                <input type="text" id="set-primaryColor" required class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-primary">
+                            </div>
+                            <div class="pt-2">
+                                <button type="submit" class="px-6 py-2.5 bg-primary text-white rounded-lg font-medium shadow hover:bg-primary-dark transition">Save Settings (Password Required)</button>
+                            </div>
+                        </form>
+
+                        <!-- Danger Zone for Deleting Data -->
+                        <div class="pt-6 border-t border-red-200 space-y-3">
+                            <h3 class="font-bold text-red-600">Danger Zone</h3>
+                            <p class="text-xs text-gray-500">Delete all stored products, sales, customers, and expenses. Password required.</p>
+                            <button onclick="deleteAllData()" class="px-4 py-2 bg-red-600 text-white font-medium text-xs rounded-lg shadow hover:bg-red-700 transition flex items-center space-x-2">
+                                <i class="fa-solid fa-trash-can"></i><span>Reset / Delete All Data</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- Modals -->
+    <div id="product-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-6 space-y-4">
+            <h3 class="font-bold text-lg">Add Product</h3>
+            <form onsubmit="handleProductSubmit(event)" class="space-y-3 text-sm">
+                <input type="text" id="prod-name" placeholder="Product Name" required class="w-full px-3 py-2 border rounded">
+                <select id="prod-categoryId" required class="w-full px-3 py-2 border rounded"></select>
+                <input type="number" step="0.01" id="prod-price" placeholder="Selling Price" required class="w-full px-3 py-2 border rounded">
+                <input type="number" step="0.01" id="prod-cost" placeholder="Unit Cost" required class="w-full px-3 py-2 border rounded">
+                <input type="number" id="prod-stock" placeholder="Stock Quantity" required class="w-full px-3 py-2 border rounded">
+                <div>
+                    <label class="block text-xs text-gray-600 mb-1">Product Photo</label>
+                    <input type="file" id="prod-imageFile" accept="image/*" class="w-full text-xs text-gray-500 border rounded p-1.5">
+                </div>
+                <div class="flex justify-end space-x-2 pt-2"><button type="button" onclick="closeProductModal()" class="px-4 py-2 border rounded">Cancel</button><button type="submit" class="px-4 py-2 bg-primary text-white rounded">Save</button></div>
+            </form>
+        </div>
+    </div>
+
+    <div id="category-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-6 space-y-4">
+            <h3 class="font-bold text-lg">Add Category</h3>
+            <form onsubmit="handleCategorySubmit(event)" class="space-y-3 text-sm">
+                <input type="text" id="cat-name" placeholder="Category Name" required class="w-full px-3 py-2 border rounded">
+                <input type="text" id="cat-description" placeholder="Description" class="w-full px-3 py-2 border rounded">
+                <div class="flex justify-end space-x-2"><button type="button" onclick="closeCategoryModal()" class="px-4 py-2 border rounded">Cancel</button><button type="submit" class="px-4 py-2 bg-primary text-white rounded">Save</button></div>
+            </form>
+        </div>
+    </div>
+
+    <div id="customer-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-6 space-y-4">
+            <h3 class="font-bold text-lg">Add Customer</h3>
+            <form onsubmit="handleCustomerSubmit(event)" class="space-y-3 text-sm">
+                <input type="text" id="cust-name" placeholder="Customer Name" required class="w-full px-3 py-2 border rounded">
+                <input type="text" id="cust-phone" placeholder="Phone Number" required class="w-full px-3 py-2 border rounded">
+                <input type="email" id="cust-email" placeholder="Email" class="w-full px-3 py-2 border rounded">
+                <div class="flex justify-end space-x-2"><button type="button" onclick="closeCustomerModal()" class="px-4 py-2 border rounded">Cancel</button><button type="submit" class="px-4 py-2 bg-primary text-white rounded">Save</button></div>
+            </form>
+        </div>
+    </div>
+
+    <div id="expense-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-6 space-y-4">
+            <h3 class="font-bold text-lg">Add Expense</h3>
+            <form onsubmit="handleExpenseSubmit(event)" class="space-y-3 text-sm">
+                <input type="text" id="exp-category" placeholder="Expense Category" required class="w-full px-3 py-2 border rounded">
+                <input type="number" step="0.01" id="exp-amount" placeholder="Amount" required class="w-full px-3 py-2 border rounded">
+                <input type="date" id="exp-date" required class="w-full px-3 py-2 border rounded">
+                <div class="flex justify-end space-x-2"><button type="button" onclick="closeExpenseModal()" class="px-4 py-2 border rounded">Cancel</button><button type="submit" class="px-4 py-2 bg-primary text-white rounded">Save</button></div>
+            </form>
+        </div>
+    </div>
+
+    <div id="receipt-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-xl max-w-sm w-full p-6 flex flex-col space-y-4">
+            <div id="receipt-print-modal" class="font-mono text-xs space-y-2"></div>
+            <div class="flex space-x-2 no-print"><button onclick="window.print()" class="flex-1 py-2 bg-primary text-white rounded">Print</button><button onclick="document.getElementById('receipt-modal').classList.add('hidden')" class="px-4 py-2 border rounded">Close</button></div>
+        </div>
+    </div>
+
+    <script>
+        const AUTH_PASSWORD = "20120210";
+        let isProfitUnlocked = false;
+
+        let db = {
+            settings: JSON.parse(localStorage.getItem('pos_settings')) || {
+                businessName: "Mobile Shop",
+                businessCategory: "Mobile Accessories",
+                phone: "",
+                email: "",
+                currencySymbol: "Rs",
+                logoData: "",
+                receiptFooter: "Thank you for shopping with us!",
+                primaryColor: "#31096c"
+            },
+            products: JSON.parse(localStorage.getItem('pos_products')) || [],
+            categories: JSON.parse(localStorage.getItem('pos_categories')) || [{id: 'cat_1', name: 'Mobile Accessories', description: 'Phone covers, chargers etc'}],
+            customers: JSON.parse(localStorage.getItem('pos_customers')) || [],
+            sales: JSON.parse(localStorage.getItem('pos_sales')) || [],
+            expenses: JSON.parse(localStorage.getItem('pos_expenses')) || []
+        };
+
+        let cart = [];
+        let selectedPaymentMethod = 'Cash';
+
+        function saveDB() {
+            localStorage.setItem('pos_settings', JSON.stringify(db.settings));
+            localStorage.setItem('pos_products', JSON.stringify(db.products));
+            localStorage.setItem('pos_categories', JSON.stringify(db.categories));
+            localStorage.setItem('pos_customers', JSON.stringify(db.customers));
+            localStorage.setItem('pos_sales', JSON.stringify(db.sales));
+            localStorage.setItem('pos_expenses', JSON.stringify(db.expenses));
+        }
+
+        function showToast(msg, type = 'success') {
+            const c = document.getElementById('toast-container');
+            const t = document.createElement('div');
+            t.className = `px-4 py-3 rounded shadow-lg text-white text-sm ${type==='success'?'bg-green-600':'bg-red-600'}`;
+            t.innerText = msg;
+            c.appendChild(t);
+            setTimeout(() => c.removeChild(t), 3000);
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            applySettings();
+            refreshUI();
+            switchTab('dashboard');
+        });
+
+        function applySettings() {
+            const s = db.settings;
+            if (s.primaryColor) {
+                document.documentElement.style.setProperty('--primary-color', s.primaryColor);
+            }
+            document.getElementById('sidebar-business-name').innerText = s.businessName || "POS System";
+            document.getElementById('sidebar-business-cat').innerText = s.businessCategory || "Store";
+            document.getElementById('mobile-header-title').innerText = s.businessName || "POS";
+            document.title = (s.businessName || "POS") + " System";
+
+            const logoImg = document.getElementById('sidebar-logo-img');
+            const logoIcon = document.getElementById('sidebar-logo-icon');
+            if (s.logoData && s.logoData.trim() !== "") {
+                logoImg.src = s.logoData;
+                logoImg.classList.remove('hidden');
+                logoIcon.classList.add('hidden');
+            } else {
+                logoImg.classList.add('hidden');
+                logoIcon.classList.remove('hidden');
+            }
+
+            document.getElementById('set-businessName').value = s.businessName || "";
+            document.getElementById('set-businessCategory').value = s.businessCategory || "";
+            document.getElementById('set-phone').value = s.phone || "";
+            document.getElementById('set-email').value = s.email || "";
+            document.getElementById('set-currencySymbol').value = s.currencySymbol || "Rs";
+            document.getElementById('set-receiptFooter').value = s.receiptFooter || "";
+            document.getElementById('set-primaryColor').value = s.primaryColor || "#31096c";
+        }
+
+        function saveSettings(e) {
+            e.preventDefault();
+            const inputPass = prompt("Enter Password to save settings:");
+            if (inputPass !== AUTH_PASSWORD) {
+                showToast("Incorrect Password! Settings not saved.", "error");
+                return;
+            }
+
+            const logoFile = document.getElementById('set-logoFile').files[0];
+            const processAndSave = (logoBase64) => {
+                db.settings = {
+                    businessName: document.getElementById('set-businessName').value,
+                    businessCategory: document.getElementById('set-businessCategory').value,
+                    phone: document.getElementById('set-phone').value,
+                    email: document.getElementById('set-email').value,
+                    currencySymbol: document.getElementById('set-currencySymbol').value,
+                    receiptFooter: document.getElementById('set-receiptFooter').value,
+                    primaryColor: document.getElementById('set-primaryColor').value,
+                    logoData: logoBase64 !== null ? logoBase64 : db.settings.logoData
+                };
+                saveDB();
+                applySettings();
+                showToast("Settings updated successfully!");
+            };
+
+            if (logoFile) {
+                const reader = new FileReader();
+                reader.onload = function (evt) { processAndSave(evt.target.result); };
+                reader.readAsDataURL(logoFile);
+            } else {
+                processAndSave(null);
+            }
+        }
+
+        function revealProfit() {
+            if (isProfitUnlocked) {
+                isProfitUnlocked = false;
+                document.getElementById('dash-today-profit').innerText = "*****";
+                document.getElementById('btn-reveal-profit').innerHTML = `<i class="fa-solid fa-lock mr-1"></i>Show`;
+                return;
+            }
+
+            const inputPass = prompt("Enter Password to view profit:");
+            if (inputPass === AUTH_PASSWORD) {
+                isProfitUnlocked = true;
+                loadDashboard();
+                document.getElementById('btn-reveal-profit').innerHTML = `<i class="fa-solid fa-lock-open mr-1"></i>Hide`;
+                showToast("Profit revealed!");
+            } else if (inputPass !== null) {
+                showToast("Incorrect Password!", "error");
+            }
+        }
+
+        function deleteAllData() {
+            const inputPass = prompt("Enter Password to clear ALL data:");
+            if (inputPass === AUTH_PASSWORD) {
+                if (confirm("Are you ABSOLUTELY sure? This will delete all products, sales, customers and expenses!")) {
+                    localStorage.clear();
+                    db = {
+                        settings: { businessName: "Mobile Shop", businessCategory: "Mobile Accessories", phone: "", email: "", currencySymbol: "Rs", logoData: "", receiptFooter: "Thank you for shopping with us!", primaryColor: "#31096c" },
+                        products: [],
+                        categories: [],
+                        customers: [],
+                        sales: [],
+                        expenses: []
+                    };
+                    saveDB();
+                    applySettings();
+                    refreshUI();
+                    showToast("All data deleted successfully!");
+                }
+            } else if (inputPass !== null) {
+                showToast("Incorrect Password!", "error");
+            }
+        }
+
+        function refreshUI() {
+            populateDropdowns();
+            loadDashboard();
+            renderProductsTable();
+            renderCategoriesTable();
+            renderCustomersTable();
+            renderExpensesTable();
+            renderPOSProducts();
+            loadSalesHistory();
+        }
+
+        function formatCurrency(amt) {
+            const symbol = db.settings.currencySymbol || 'Rs';
+            return `${symbol} ${Number(amt || 0).toLocaleString(undefined, {minimumFractionDigits: 2})}`;
+        }
+
+        function switchTab(id) {
+            document.querySelectorAll('.tab-content').forEach(e => e.classList.add('hidden'));
+            document.getElementById(`tab-${id}`).classList.remove('hidden');
+            document.querySelectorAll('.nav-btn').forEach(b => {
+                if(b.dataset.tab === id) b.classList.add('bg-purple-50', 'text-primary');
+                else b.classList.remove('bg-purple-50', 'text-primary');
+            });
+            if(id === 'dashboard') loadDashboard();
+        }
+
+        function toggleMobileMenu() {
+            document.getElementById('mobile-drawer').classList.toggle('hidden');
+        }
+
+        function loadDashboard() {
+            let today = new Date().toISOString().split('T')[0];
+            let tSales = 0, tProfit = 0, tExp = 0, lowStock = 0;
+            
+            db.sales.forEach(s => {
+                if (s.date && s.date.split('T')[0] === today) {
+                    tSales += Number(s.total);
+                    if(s.items) {
+                        s.items.forEach(i => {
+                            tProfit += (Number(i.unitPrice) - Number(i.unitCost || 0)) * i.quantity;
+                        });
+                    }
+                }
+            });
+
+            db.expenses.forEach(e => {
+                if (e.date && e.date.split('T')[0] === today) tExp += Number(e.amount);
+            });
+
+            db.products.forEach(p => {
+                if (Number(p.stock) <= Number(p.lowStockLimit || 5)) lowStock++;
+            });
+
+            document.getElementById('dash-today-sales').innerText = formatCurrency(tSales);
+            if (isProfitUnlocked) {
+                document.getElementById('dash-today-profit').innerText = formatCurrency(tProfit - tExp);
+            } else {
+                document.getElementById('dash-today-profit').innerText = "*****";
+            }
+            document.getElementById('dash-today-expenses').innerText = formatCurrency(tExp);
+            document.getElementById('dash-total-products').innerText = db.products.length;
+            document.getElementById('dash-low-stock').innerText = lowStock;
+        }
+
+        function populateDropdowns() {
+            const sel = document.getElementById('prod-categoryId');
+            const posCat = document.getElementById('pos-cat-filter');
+            const custSel = document.getElementById('pos-customer-select');
+            
+            if (sel) { sel.innerHTML = ''; db.categories.forEach(c => sel.innerHTML += `<option value="${c.id}">${c.name}</option>`); }
+            if (posCat) { 
+                let cur = posCat.value;
+                posCat.innerHTML = '<option value="">All Categories</option>'; 
+                db.categories.forEach(c => posCat.innerHTML += `<option value="${c.id}">${c.name}</option>`); 
+                posCat.value = cur;
+            }
+            if (custSel) { 
+                custSel.innerHTML = '<option value="">Walk-in Customer</option>'; 
+                db.customers.forEach(c => custSel.innerHTML += `<option value="${c.id}">${c.name} (${c.phone})</option>`); 
+            }
+        }
+
+        function renderPOSProducts() {
+            const search = (document.getElementById('pos-search').value || '').toLowerCase();
+            const cat = document.getElementById('pos-cat-filter').value;
+            let html = '';
+            db.products.forEach(p => {
+                if (cat && p.categoryId !== cat) return;
+                if (search && !p.name.toLowerCase().includes(search)) return;
+
+                const imgHtml = p.imageData 
+                    ? `<img src="${p.imageData}" class="w-full h-24 object-cover rounded-lg mb-2">` 
+                    : `<div class="w-full h-20 bg-gray-100 rounded-lg flex items-center justify-center text-gray-400 mb-2"><i class="fa-solid fa-image text-2xl"></i></div>`;
+
+                html += `<div onclick="addToCart('${p.id}')" class="bg-white border rounded-xl p-3 cursor-pointer hover:border-primary flex flex-col justify-between shadow-sm">
+                            <div>
+                                ${imgHtml}
+                                <h4 class="font-bold text-sm text-gray-900 truncate">${p.name}</h4>
+                            </div>
+                            <div class="mt-2 flex justify-between items-center">
+                                <span class="font-bold text-primary">${formatCurrency(p.price)}</span>
+                                <span class="text-xs bg-gray-100 px-2 py-0.5 rounded text-gray-600">Stock: ${p.stock}</span>
+                            </div>
+                        </div>`;
+            });
+            document.getElementById('pos-product-grid').innerHTML = html || '<div class="col-span-full text-center text-gray-400 py-10">No products found</div>';
+        }
+
+        function addToCart(id) {
+            const p = db.products.find(x => x.id === id);
+            if (!p || p.stock <= 0) return showToast("Out of stock!", "error");
+            let item = cart.find(x => x.productId === id);
+            if (item) {
+                if (item.quantity + 1 > p.stock) return showToast("Exceeds available stock!", "error");
+                item.quantity++;
+            } else {
+                cart.push({ productId: p.id, productName: p.name, quantity: 1, unitPrice: Number(p.price), unitCost: Number(p.cost || 0) });
+            }
+            renderCart();
+        }
+
+        function renderCart() {
+            let html = '', sub = 0;
+            cart.forEach(i => {
+                sub += i.unitPrice * i.quantity;
+                html += `<div class="py-2 flex justify-between items-center"><div><div class="font-bold text-xs">${i.productName}</div><div class="text-xs text-gray-500">${formatCurrency(i.unitPrice)} x ${i.quantity}</div></div><div class="flex items-center space-x-2"><button onclick="updateCartQty('${i.productId}',1)" class="px-2 bg-gray-100 rounded text-xs font-bold">+</button><span class="text-xs">${i.quantity}</span><button onclick="updateCartQty('${i.productId}',-1)" class="px-2 bg-gray-100 rounded text-xs font-bold">-</button></div></div>`;
+            });
+            document.getElementById('cart-items-container').innerHTML = html || '<div class="text-center text-gray-400 py-6">Cart is empty</div>';
+            document.getElementById('cart-subtotal').innerText = formatCurrency(sub);
+            let disc = Number(document.getElementById('cart-discount').value || 0);
+            document.getElementById('cart-total').innerText = formatCurrency(Math.max(0, sub - disc));
+        }
+
+        function updateCartQty(id, delta) {
+            let item = cart.find(x => x.productId === id);
+            if (!item) return;
+            item.quantity += delta;
+            if (item.quantity <= 0) cart = cart.filter(x => x.productId !== id);
+            renderCart();
+        }
+
+        function clearCart() { cart = []; renderCart(); }
+
+        function setPaymentMethod(m) {
+            selectedPaymentMethod = m;
+            document.querySelectorAll('.pm-btn').forEach(b => b.className = b.id === `pm-${m}` ? "pm-btn py-2 rounded border text-xs font-semibold border-purple-900 bg-purple-50 text-primary" : "pm-btn py-2 rounded border text-xs font-semibold border-gray-200 bg-white text-gray-600");
+        }
+
+        function processCheckout() {
+            if (cart.length === 0) return showToast("Cart is empty", "error");
+            let sub = 0; cart.forEach(i => sub += i.unitPrice * i.quantity);
+            let disc = Number(document.getElementById('cart-discount').value || 0);
+            let total = Math.max(0, sub - disc);
+            
+            let custId = document.getElementById('pos-customer-select').value;
+            let quickPhone = document.getElementById('quick-cust-phone').value.trim();
+            let custObj = db.customers.find(c => c.id === custId);
+            let customerPhone = custObj ? custObj.phone : quickPhone;
+            let customerName = custObj ? custObj.name : (quickPhone ? "Customer (" + quickPhone + ")" : "Walk-in Customer");
+
+            // Auto-save Customer if phone provided
+            if (quickPhone && !custObj) {
+                let existingCust = db.customers.find(c => c.phone === quickPhone);
+                if (!existingCust) {
+                    db.customers.push({
+                        id: 'cust_' + Date.now(),
+                        name: "Customer " + quickPhone,
+                        phone: quickPhone,
+                        email: ""
+                    });
+                }
+            }
+
+            cart.forEach(item => {
+                let p = db.products.find(x => x.id === item.productId);
+                if(p) p.stock = Number(p.stock) - item.quantity;
+            });
+
+            const sale = {
+                id: 'sale_' + Date.now(),
+                invoiceId: 'INV-' + Math.floor(100000 + Math.random() * 900000),
+                customerId: custId,
+                customerName: customerName,
+                customerPhone: customerPhone,
+                subtotal: sub,
+                discount: disc,
+                tax: 0,
+                total: total,
+                paymentMethod: selectedPaymentMethod,
+                items: JSON.parse(JSON.stringify(cart)),
+                date: new Date().toISOString()
+            };
+
+            db.sales.push(sale);
+            saveDB();
+            showToast("Checkout completed successfully!");
+            cart = [];
+            document.getElementById('cart-discount').value = 0;
+            document.getElementById('quick-cust-phone').value = "";
+            renderCart();
+            refreshUI();
+            showReceipt(sale);
+        }
+
+        function showReceipt(sale) {
+            const logoHtml = db.settings.logoData 
+                ? `<div class="text-center mb-2"><img src="${db.settings.logoData}" class="h-10 mx-auto object-contain"></div>` 
+                : '';
+
+            let html = `
+                ${logoHtml}
+                <div class="text-center font-bold text-sm">${db.settings.businessName || 'POS'}</div>
+                <div class="text-center text-[10px] text-gray-500 mb-1">${db.settings.businessCategory || 'Store'}</div>
+                ${db.settings.phone ? `<div class="text-center text-[10px]">Tel: ${db.settings.phone}</div>` : ''}
+                ${db.settings.email ? `<div class="text-center text-[10px]">Email: ${db.settings.email}</div>` : ''}
+                <div class="text-center font-semibold mt-2 border-t border-dashed pt-1">${sale.invoiceId}</div>
+                <div class="text-[10px] text-gray-500 text-center mb-2">${new Date(sale.date).toLocaleString()}</div>
+                ${sale.customerPhone ? `<div class="text-[10px] mb-2"><b>Customer Phone:</b> ${sale.customerPhone}</div>` : ''}
+                <div class="border-t border-b border-dashed py-1 space-y-1">
+            `;
+
+            sale.items.forEach(i => {
+                html += `<div class="flex justify-between"><span>${i.quantity}x ${i.productName}</span><span>${formatCurrency(i.quantity * i.unitPrice)}</span></div>`;
+            });
+
+            html += `
+                </div>
+                <div class="pt-2 space-y-0.5">
+                    <div class="flex justify-between"><span>Subtotal:</span><span>${formatCurrency(sale.subtotal)}</span></div>
+                    ${sale.discount > 0 ? `<div class="flex justify-between text-red-600"><span>Discount:</span><span>-${formatCurrency(sale.discount)}</span></div>` : ''}
+                    <div class="flex justify-between font-bold text-sm border-t pt-1"><span>Total:</span><span>${formatCurrency(sale.total)}</span></div>
+                </div>
+                <div class="text-center mt-4 text-[10px] text-gray-500 border-t border-dashed pt-2">
+                    ${db.settings.receiptFooter || 'Thank you for shopping with us!'}
+                </div>
+            `;
+
+            document.getElementById('receipt-print-modal').innerHTML = html;
+            document.getElementById('receipt-modal').classList.remove('hidden');
+        }
+
+        function renderProductsTable() {
+            let html = '';
+            db.products.forEach(p => {
+                let cat = db.categories.find(c => c.id === p.categoryId);
+                const imgTd = p.imageData 
+                    ? `<img src="${p.imageData}" class="w-8 h-8 object-cover rounded">` 
+                    : `<div class="w-8 h-8 bg-gray-100 rounded flex items-center justify-center text-gray-400 text-xs"><i class="fa-solid fa-box"></i></div>`;
+
+                html += `<tr class="border-b">
+                    <td class="py-2 px-4">${imgTd}</td>
+                    <td class="py-3 px-4 font-medium">${p.name}</td>
+                    <td class="py-3 px-4 text-gray-500">${cat ? cat.name : '-'}</td>
+                    <td class="py-3 px-4 font-semibold text-primary">${formatCurrency(p.price)}</td>
+                    <td class="py-3 px-4">${p.stock}</td>
+                    <td class="py-3 px-4 text-right"><button onclick="deleteRecord('products','${p.id}')" class="text-red-600"><i class="fa-solid fa-trash"></i></button></td>
+                </tr>`;
+            });
+            document.getElementById('products-table-body').innerHTML = html || '<tr><td colspan="6" class="text-center text-gray-400 py-4">No products added</td></tr>';
+        }
+
+        function renderCategoriesTable() {
+            let html = '';
+            db.categories.forEach(c => html += `<tr class="border-b"><td class="py-3 px-4 font-medium">${c.name}</td><td class="py-3 px-4 text-gray-500">${c.description||''}</td><td class="py-3 px-4 text-right"><button onclick="deleteRecord('categories','${c.id}')" class="text-red-600"><i class="fa-solid fa-trash"></i></button></td></tr>`);
+            document.getElementById('categories-table-body').innerHTML = html;
+        }
+
+        function renderCustomersTable() {
+            let html = '';
+            db.customers.forEach(c => html += `<tr class="border-b"><td class="py-3 px-4 font-medium">${c.name}</td><td class="py-3 px-4 text-gray-500">${c.phone}</td><td class="py-3 px-4 text-gray-500">${c.email||''}</td><td class="py-3 px-4 text-right"><button onclick="deleteRecord('customers','${c.id}')" class="text-red-600"><i class="fa-solid fa-trash"></i></button></td></tr>`);
+            document.getElementById('customers-table-body').innerHTML = html || '<tr><td colspan="4" class="text-center text-gray-400 py-4">No customers added</td></tr>';
+        }
+
+        function loadSalesHistory() {
+            let html = '';
+            db.sales.slice().reverse().forEach(s => html += `<tr class="border-b"><td class="py-3 px-4 font-bold">${s.invoiceId}</td><td class="py-3 px-4">${s.customerName}</td><td class="py-3 px-4 text-gray-500">${s.customerPhone||'-'}</td><td class="py-3 px-4 font-semibold text-primary">${formatCurrency(s.total)}</td><td class="py-3 px-4 text-gray-500">${new Date(s.date).toLocaleDateString()}</td><td class="py-3 px-4 text-right"><button onclick='showReceipt(${JSON.stringify(s)})' class="text-primary font-bold">View</button></td></tr>`);
+            document.getElementById('sales-table-body').innerHTML = html || '<tr><td colspan="6" class="text-center text-gray-400 py-4">No sales history</td></tr>';
+        }
+
+        function renderExpensesTable() {
+            let html = '';
+            db.expenses.forEach(e => html += `<tr class="border-b"><td class="py-3 px-4 text-gray-500">${e.date}</td><td class="py-3 px-4 font-medium">${e.category}</td><td class="py-3 px-4 font-semibold text-red-600">${formatCurrency(e.amount)}</td><td class="py-3 px-4 text-right"><button onclick="deleteRecord('expenses','${e.id}')" class="text-red-600"><i class="fa-solid fa-trash"></i></button></td></tr>`);
+            document.getElementById('expenses-table-body').innerHTML = html;
+        }
+
+        function deleteRecord(type, id) {
+            if(!confirm("Are you sure you want to delete this item?")) return;
+            db[type] = db[type].filter(x => x.id !== id);
+            saveDB();
+            refreshUI();
+            showToast("Deleted successfully!");
+        }
+
+        function openProductModal() { populateDropdowns(); document.getElementById('product-modal').classList.remove('hidden'); }
+        function closeProductModal() { document.getElementById('product-modal').classList.add('hidden'); }
+        function openCategoryModal() { document.getElementById('category-modal').classList.remove('hidden'); }
+        function closeCategoryModal() { document.getElementById('category-modal').classList.add('hidden'); }
+        function openCustomerModal() { document.getElementById('customer-modal').classList.remove('hidden'); }
+        function closeCustomerModal() { document.getElementById('customer-modal').classList.add('hidden'); }
+        function openExpenseModal() { document.getElementById('exp-date').value = new Date().toISOString().split('T')[0]; document.getElementById('expense-modal').classList.remove('hidden'); }
+        function closeExpenseModal() { document.getElementById('expense-modal').classList.add('hidden'); }
+
+        function handleProductSubmit(e) {
+            e.preventDefault();
+            const imgFile = document.getElementById('prod-imageFile').files[0];
+
+            const saveProd = (imgBase64) => {
+                db.products.push({
+                    id: 'prod_' + Date.now(),
+                    name: document.getElementById('prod-name').value,
+                    categoryId: document.getElementById('prod-categoryId').value,
+                    price: Number(document.getElementById('prod-price').value),
+                    cost: Number(document.getElementById('prod-cost').value),
+                    stock: Number(document.getElementById('prod-stock').value),
+                    imageData: imgBase64 || "",
+                    lowStockLimit: 5
+                });
+                saveDB(); closeProductModal(); refreshUI(); showToast("Product added!");
+            };
+
+            if (imgFile) {
+                const reader = new FileReader();
+                reader.onload = function(evt) { saveProd(evt.target.result); };
+                reader.readAsDataURL(imgFile);
+            } else {
+                saveProd("");
+            }
+        }
+
+        function handleCategorySubmit(e) {
+            e.preventDefault();
+            db.categories.push({
+                id: 'cat_' + Date.now(),
+                name: document.getElementById('cat-name').value,
+                description: document.getElementById('cat-description').value
+            });
+            saveDB(); closeCategoryModal(); refreshUI(); showToast("Category added!");
+        }
+
+        function handleCustomerSubmit(e) {
+            e.preventDefault();
+            db.customers.push({
+                id: 'cust_' + Date.now(),
+                name: document.getElementById('cust-name').value,
+                phone: document.getElementById('cust-phone').value,
+                email: document.getElementById('cust-email').value
+            });
+            saveDB(); closeCustomerModal(); refreshUI(); showToast("Customer added!");
+        }
+
+        function handleExpenseSubmit(e) {
+            e.preventDefault();
+            db.expenses.push({
+                id: 'exp_' + Date.now(),
+                category: document.getElementById('exp-category').value,
+                amount: Number(document.getElementById('exp-amount').value),
+                date: document.getElementById('exp-date').value
+            });
+            saveDB(); closeExpenseModal(); refreshUI(); showToast("Expense added!");
+        }
+    </script>
+</body>
+</html>
